@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CMSPRO - Content Management System</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f4;--card:#fff;--ink:#182430;--mut:#5b6875;--line:#d5dce3;--acc:#0b6e69;--side:#14303a}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10181d;--card:#19242b;--ink:#e5edf1;--mut:#9dadb8;--line:#30414b;--acc:#3fb5ac;--side:#0b1f27}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--side);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px;background:var(--card);border-bottom:1px solid var(--line)}
+main{max-width:960px;margin:auto;padding:16px}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+button{cursor:pointer}button.p,nav button.on{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px;overflow-x:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stats b{display:block;font-size:28px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.f{display:grid;gap:8px}.r{display:flex;gap:8px;flex-wrap:wrap}.m{color:var(--mut)}
+img.t{width:90px;height:60px;object-fit:cover;border-radius:4px}
+</style></head><body><div id="app"></div>
+<script>
+const users=[['admin','Admin'],['editor','Editor'],['author','Author'],['contrib','Contributor']].map(([u,r])=>({u,r,p:u+'123'}));
+let me=null,page='Dashboard',edit=null,q='',st='',msg='',nid=10;
+const cats=['Java','Spring','Database'],tags=['boot','jpa','mysql'],media=[];
+const posts=[
+{id:1,title:'10 Best Java Full Stack Practices',body:'Keep layers separate and write tests.',type:'Post',cat:'Java',tags:'boot',status:'Published',by:'author',date:'',views:42},
+{id:2,title:'Hibernate Performance Tuning',body:'Avoid N+1 queries.',type:'Post',cat:'Database',tags:'jpa',status:'Draft',by:'author',date:'',views:0},
+{id:3,title:'REST API Best Practices',body:'Use clear resource names.',type:'Post',cat:'Spring',tags:'boot',status:'Pending',by:'contrib',date:'',views:0}];
+const comments=[{post:1,who:'DevPro',text:'Could you add more examples?',s:'Pending'}];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const boss=()=>me.r==='Admin'||me.r==='Editor';
+const mine=p=>boss()||p.by===me.u;
+const canEdit=p=>boss()||(p.by===me.u&&(me.r==='Author'||p.status==='Draft'));
+const opts=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+const btn=(label,act,c='')=>`<button class="${c}" onclick="${act}">${label}</button>`;
+function login(){const x=users.find(a=>a.u===U.value&&a.p===P.value);if(x){me=x;page='Dashboard';msg=''}else msg='Wrong username or password';render()}
+function go(p){page=p;edit=null;msg='';render()}
+function tick(){const now=new Date();posts.forEach(p=>{if(p.status==='Scheduled'&&new Date(p.date)<=now)p.status='Published'})}
+function setStatus(id,s){posts.find(p=>p.id===id).status=s;msg='Status changed to '+s;render()}
+function open_(id){edit=posts.find(p=>p.id===id)||{title:'',body:'',type:'Post',cat:cats[0],tags:'',date:''};page='Editor';msg='';render()}
+function save(){if(!T.value.trim()){msg='Enter a title';return render()}
+const d={title:T.value,body:B.value,type:Y.value,cat:C.value,tags:G.value,date:D.value};
+if(edit.id){edit.versions=[...(edit.versions||[]),edit.title];Object.assign(edit,d)}else posts.push({id:nid++,...d,status:'Draft',by:me.u,views:0});
+page='Content';edit=null;msg='Saved';render()}
+function schedule(id){const p=posts.find(x=>x.id===id);if(!p.date||new Date(p.date)<=new Date()){msg='Edit the post and pick a future date first';return render()}setStatus(id,'Scheduled')}
+function view(id){const p=posts.find(x=>x.id===id);p.views++;edit=p;page='View';msg='';render()}
+function comment(){if(!CM.value.trim())return;comments.push({post:edit.id,who:me.u,text:CM.value,s:'Pending'});msg='Comment sent for moderation';render()}
+function mod(i,s){comments[i].s=s;render()}
+function addTo(list,el){const v=el.value.trim();if(v&&!list.includes(v))list.push(v);render()}
+function drop(list,i){list.splice(i,1);render()}
+function upload(el){const f=el.files[0];if(!f)return;if(f.size>10485760){msg='File must be under 10 MB';return render()}media.push({name:f.name,size:(f.size/1024).toFixed(1)+' KB',img:f.type.startsWith('image/'),url:URL.createObjectURL(f)});msg='Uploaded';render()}
+function setRole(i,r){users[i].r=r;render()}
+function rows(){return posts.filter(mine).filter(p=>(p.title+p.tags+p.cat).toLowerCase().includes(q.toLowerCase())&&(!st||p.status===st)).map(p=>{
+let a=btn('View',`view(${p.id})`);
+if(canEdit(p))a+=btn('Edit',`open_(${p.id})`);
+if(p.status==='Draft')a+=btn('Submit',`setStatus(${p.id},'Pending')`);
+if(boss()&&p.status==='Pending')a+=btn('Publish',`setStatus(${p.id},'Published')`,'p')+btn('Reject',`setStatus(${p.id},'Draft')`)+btn('Schedule',`schedule(${p.id})`);
+if(boss()&&p.status==='Published')a+=btn('Archive',`setStatus(${p.id},'Archived')`);
+return `<tr><td>${esc(p.title)}<div class="m">${p.type}, ${esc(p.cat)}, by ${p.by}</div></td><td>${p.status}</td><td><div class="r">${a}</div></td></tr>`}).join('')||'<tr><td>No content found</td></tr>'}
+function body(){
+if(page==='Dashboard'){const l=posts.filter(mine);return `<h2>${me.r} dashboard</h2><div class="stats">${[['Total content',l.length],...['Draft','Pending','Published','Scheduled','Archived'].map(s=>[s,l.filter(p=>p.status===s).length]),['Views',l.reduce((a,p)=>a+p.views,0)],['Media files',media.length],['Comments',comments.length]].map(([k,v])=>`<div class="box">${k}<b>${v}</b></div>`).join('')}</div>`}
+if(page==='Content')return `<h2>Content</h2><div class="r box">${btn('New content','open_()','p')}<input id="S" placeholder="Search title, tag, category" value="${esc(q)}" oninput="q=this.value;R.innerHTML=rows()"><select id="F" onchange="st=this.value;render()"><option value="">All statuses</option>${opts(['Draft','Pending','Published','Scheduled','Archived'],st)}</select></div><div class="box"><table id="R">${rows()}</table></div>`;
+if(page==='Editor')return `<h2>${edit.id?'Edit':'New'} content</h2><div class="box f"><input id="T" placeholder="Title" value="${esc(edit.title)}"><textarea id="B" rows="6" placeholder="Write here">${esc(edit.body)}</textarea><select id="Y">${opts(['Post','Page'],edit.type)}</select><select id="C">${opts(cats,edit.cat)}</select><input id="G" placeholder="Tags, comma separated" value="${esc(edit.tags)}"><label>Schedule date<br><input id="D" type="datetime-local" value="${edit.date}"></label>${btn('Save','save()','p')}${edit.versions?'<div class="m">Earlier titles: '+edit.versions.map(esc).join(', ')+'</div>':''}</div>`;
+if(page==='View')return `<div class="box"><h2>${esc(edit.title)}</h2><p style="white-space:pre-wrap">${esc(edit.body)}</p><div class="m">Views: ${edit.views}</div></div><div class="box f"><b>Comments</b>${comments.filter(c=>c.post===edit.id&&c.s==='Approved').map(c=>`<div>${esc(c.who)}: ${esc(c.text)}</div>`).join('')}<input id="CM" placeholder="Add a comment">${btn('Send comment','comment()')}</div>`;
+if(page==='Categories & Tags')return [['Categories',cats,'cats','NC'],['Tags',tags,'tags','NT']].map(([n,l,v,i])=>`<div class="box"><h3>${n}</h3><div class="r"><input id="${i}" placeholder="New name">${btn('Add',`addTo(${v},${i})`,'p')}</div><table>${l.map((x,k)=>`<tr><td>${esc(x)}</td><td>${btn('Delete',`drop(${v},${k})`)}</td></tr>`).join('')}</table></div>`).join('');
+if(page==='Media')return `<h2>Media library</h2><div class="box"><input type="file" accept="image/*,application/pdf,video/mp4" onchange="upload(this)"></div><div class="box"><table>${media.map((m,i)=>`<tr><td>${m.img?`<img class="t" src="${m.url}" alt="">`:'File'}</td><td>${esc(m.name)}<div class="m">${m.size}</div></td><td>${btn('Delete',`drop(media,${i})`)}</td></tr>`).join('')||'<tr><td>Upload your first file</td></tr>'}</table></div>`;
+if(page==='Comments')return `<h2>Comment moderation</h2><div class="box"><table>${comments.map((c,i)=>`<tr><td>${esc(c.who)}: ${esc(c.text)}</td><td>${c.s}</td><td><div class="r">${btn('Approve',`mod(${i},'Approved')`,'p')}${btn('Spam',`mod(${i},'Spam')`)}</div></td></tr>`).join('')}</table></div>`;
+return `<h2>User roles</h2><div class="box"><table>${users.map((u,i)=>`<tr><td>${u.u}</td><td><select ${u===me?'disabled':''} onchange="setRole(${i},this.value)">${opts(['Admin','Editor','Author','Contributor'],u.r)}</select></td></tr>`).join('')}</table></div>`}
+function render(){tick();
+if(!me){app.innerHTML=`<main style="max-width:360px"><div class="box f"><h2>CMSPRO login</h2><input id="U" placeholder="Username"><input id="P" type="password" placeholder="Password">${btn('Log in','login()','p')}<div>${msg}</div><div class="m">admin / admin123, editor / editor123, author / author123, contrib / contrib123</div></div></main>`;return}
+const tabs=['Dashboard','Content','Media',...(boss()?['Categories & Tags','Comments']:[]),...(me.r==='Admin'?['Users']:[])];
+app.innerHTML=`<header><b>CMSPRO</b><span>${me.u} (${me.r}) ${btn('Log out','me=null;render()')}</span></header><nav>${tabs.map(t=>btn(t,`go('${t}')`,t===page?'on':'')).join('')}</nav><main><div role="status">${msg}</div>${body()}</main>`}
+render();
+</script></body></html>
